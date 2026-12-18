@@ -79,9 +79,6 @@
         <button id="nav-agent" data-view="agent" class="view-tab tab-idle px-3 py-1.5 rounded-md text-[13px] font-medium transition-colors" type="button">
           Tools &amp; ReAct
         </button>
-        <button id="nav-demo" data-view="demo" class="view-tab tab-idle px-3 py-1.5 rounded-md text-[13px] font-medium transition-colors" type="button">
-          4-Min Demo Script
-        </button>
       </nav>
     </div>
 
@@ -280,65 +277,6 @@
           <div id="panel-trace" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
           <div id="panel-memory" class="hidden flex-1 overflow-y-auto p-4 space-y-3"></div>
         </aside>
-      </section>
-
-      <!-- VIEW 3: 4-MIN DEMO SCRIPT -->
-      <section id="view-demo" class="hidden flex-1 overflow-y-auto p-6">
-        <div class="max-w-4xl mx-auto space-y-5">
-          <div class="bg-surface border border-line rounded-lg p-5">
-            <div class="font-mono text-[11px] uppercase tracking-wider text-cobalt font-semibold mb-1">Presenter Runbook</div>
-            <h1 class="font-display text-[22px] font-bold text-ink">4-Minute Project Demo Video Guide</h1>
-            <p class="text-[13px] text-muted mt-1">
-              Use the four timed beats below while recording your screen. Each button jumps straight to the matching workbench view and runs the live query.
-            </p>
-          </div>
-
-          <div class="grid gap-4">
-            <div class="bg-surface border border-line rounded-lg p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div class="space-y-1">
-                <span class="font-mono text-[11px] px-2 py-0.5 rounded bg-cobalt-soft text-cobalt font-semibold">0:00 – 0:50 · Ingestion &amp; Chunking</span>
-                <h3 class="font-display font-semibold text-[15px] text-ink">1. Show the Corpus &amp; Structure-Aware Chunking</h3>
-                <p class="text-[13px] text-muted">Point to the Indexed Corpus rail on the left. Explain 500-char chunks with 100-char overlap and click Re-index Corpus to show live vector + BM25 indexing.</p>
-              </div>
-              <button data-demo-action="ingest" class="demo-trigger px-3.5 py-2 rounded-md border border-line bg-canvas hover:bg-subtle text-[12px] font-semibold text-ink shrink-0" type="button">
-                Trigger Re-index
-              </button>
-            </div>
-
-            <div class="bg-surface border border-line rounded-lg p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div class="space-y-1">
-                <span class="font-mono text-[11px] px-2 py-0.5 rounded bg-amber-soft text-amber font-semibold">0:50 – 2:00 · Hybrid Search + RRF</span>
-                <h3 class="font-display font-semibold text-[15px] text-ink">2. Compare Dense Vector vs. Sparse BM25 &amp; RRF</h3>
-                <p class="text-[13px] text-muted">Run the RRF query in Pipeline X-Ray. Walk across Column 1 (semantic cosine), Column 2 (exact keyword BM25), and Column 3 (RRF fusion <code class="font-mono">1/(60+rank)</code>).</p>
-              </div>
-              <button data-demo-action="xray-rrf" class="demo-trigger px-3.5 py-2 rounded-md bg-cobalt text-white hover:bg-blue-800 text-[12px] font-semibold shrink-0" type="button">
-                Run in X-Ray
-              </button>
-            </div>
-
-            <div class="bg-surface border border-line rounded-lg p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div class="space-y-1">
-                <span class="font-mono text-[11px] px-2 py-0.5 rounded bg-emerald-soft text-emerald font-semibold">2:00 – 3:00 · Cross-Encoder &amp; Citations</span>
-                <h3 class="font-display font-semibold text-[15px] text-ink">3. Show Rank Shifts &amp; Grounded Prompting</h3>
-                <p class="text-[13px] text-muted">Highlight the rank-delta badges (<code class="font-mono">+▲ / -▼</code>) in Column 4, open "Inspect Grounded Prompt", and show inline <code class="font-mono">[source#chunk]</code> citations from local <code class="font-mono">qwen2.5:0.5b</code>.</p>
-              </div>
-              <button data-demo-action="xray-rerank" class="demo-trigger px-3.5 py-2 rounded-md bg-emerald text-white hover:bg-emerald/90 text-[12px] font-semibold shrink-0" type="button">
-                Run Rerank Demo
-              </button>
-            </div>
-
-            <div class="bg-surface border border-line rounded-lg p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div class="space-y-1">
-                <span class="font-mono text-[11px] px-2 py-0.5 rounded bg-slatex-soft text-slatex font-semibold">3:00 – 4:00 · Tools &amp; Note Persistence</span>
-                <h3 class="font-display font-semibold text-[15px] text-ink">4. Execute the 3-Step Tool Workflow</h3>
-                <p class="text-[13px] text-muted">Switch to Tools &amp; ReAct and run the 3-step demo: knowledge search, safe AST math (<code class="font-mono">1/(60+1)</code>), and saving a grounded markdown note to disk.</p>
-              </div>
-              <button data-demo-action="tools-demo" class="demo-trigger px-3.5 py-2 rounded-md bg-ink text-white hover:bg-slatex text-[12px] font-semibold shrink-0" type="button">
-                Run 3-Step Demo
-              </button>
-            </div>
-          </div>
-        </div>
       </section>
     </main>
   </div>

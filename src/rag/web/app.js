@@ -15,7 +15,6 @@
     notesList: document.getElementById("notes-list"),
     viewXray: document.getElementById("view-xray"),
     viewAgent: document.getElementById("view-agent"),
-    viewDemo: document.getElementById("view-demo"),
     xrayInput: document.getElementById("xray-input"),
     xrayRunBtn: document.getElementById("xray-run-btn"),
     xrayAnswerCard: document.getElementById("xray-answer-card"),
@@ -74,7 +73,7 @@
   }
 
   function switchView(viewName) {
-    const views = { xray: els.viewXray, agent: els.viewAgent, demo: els.viewDemo };
+    const views = { xray: els.viewXray, agent: els.viewAgent };
     Object.entries(views).forEach(([key, node]) => {
       node.classList.toggle("hidden", key !== viewName);
     });
@@ -522,25 +521,6 @@
     chip.addEventListener("click", () => {
       els.promptInput.value = chip.textContent.trim();
       els.promptInput.focus();
-    });
-  });
-
-  document.querySelectorAll(".demo-trigger").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      const action = btn.getAttribute("data-demo-action");
-      if (action === "ingest") {
-        await reindexCorpus();
-        switchView("xray");
-      } else if (action === "xray-rrf") {
-        switchView("xray");
-        await runXrayQuery("Why use Reciprocal Rank Fusion instead of raw score addition?");
-      } else if (action === "xray-rerank") {
-        switchView("xray");
-        await runXrayQuery("How does Cross-Encoder reranking improve precision?");
-      } else if (action === "tools-demo") {
-        switchView("agent");
-        await runDemo();
-      }
     });
   });
 
