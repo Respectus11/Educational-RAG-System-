@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hybrid RAG Workbench</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com?plugins=forms"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            canvas: "#F5F4F0",
+            surface: "#FFFFFF",
+            subtle: "#ECEAE3",
+            ink: "#14171A",
+            muted: "#525866",
+            line: "#DFDDD4",
+            cobalt: "#1D4ED8",
+            "cobalt-soft": "#EFF6FF",
+            amber: "#B45309",
+            "amber-soft": "#FFFBEB",
+            emerald: "#047857",
+            "emerald-soft": "#ECFDF5",
+            slatex: "#334155",
+            "slatex-soft": "#F1F5F9",
+            crimson: "#B91C1C",
+            "crimson-soft": "#FEF2F2"
+          },
+          fontFamily: {
+            display: ["Space Grotesk", "sans-serif"],
+            sans: ["IBM Plex Sans", "sans-serif"],
+            mono: ["JetBrains Mono", "monospace"]
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: "IBM Plex Sans", sans-serif; background: #F5F4F0; color: #14171A; }
+    .font-display { font-family: "Space Grotesk", sans-serif; }
+    .font-mono { font-family: "JetBrains Mono", monospace; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #CFCBC0; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #9B9689; }
+    .tab-active { background: #14171A; color: #FFFFFF; }
+    .tab-idle { color: #525866; }
+    .tab-idle:hover { background: #ECEAE3; color: #14171A; }
+  </style>
+</head>
+<body class="h-screen overflow-hidden flex flex-col antialiased">
+
+  <!-- Top Navigation Bar -->
+  <header class="bg-surface border-b border-line px-5 py-2.5 flex items-center justify-between shrink-0 z-20">
+    <div class="flex items-center gap-6">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-md bg-ink text-white flex items-center justify-center shrink-0">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+            <path d="M14 17.5h7M17.5 14v7"></path>
+          </svg>
+        </div>
+        <div>
+          <div class="font-display font-bold text-[15px] leading-tight tracking-tight text-ink">Hybrid RAG Workbench</div>
+          <div class="font-mono text-[11px] text-muted" id="header-subtitle">Dense + BM25 + RRF + Cross-Encoder</div>
+        </div>
+      </div>
+
+      <nav class="flex items-center gap-1 bg-canvas p-1 rounded-lg border border-line" aria-label="Workbench views">
+        <button id="nav-xray" data-view="xray" class="view-tab tab-active px-3 py-1.5 rounded-md text-[13px] font-medium transition-colors" type="button">
+          Pipeline X-Ray
+        </button>
+        <button id="nav-agent" data-view="agent" class="view-tab tab-idle px-3 py-1.5 rounded-md text-[13px] font-medium transition-colors" type="button">
+          Tools &amp; ReAct
+        </button>
+        <button id="nav-demo" data-view="demo" class="view-tab tab-idle px-3 py-1.5 rounded-md text-[13px] font-medium transition-colors" type="button">
+          4-Min Demo Script
+        </button>
+      </nav>
+    </div>
+
+    <div class="flex items-center gap-2.5">
+      <div id="backend-pill" class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-subtle border border-line font-mono text-[11px] text-ink">
+        <span id="backend-dot" class="w-2 h-2 rounded-full bg-amber"></span>
+        <span id="backend-text">Checking runtime...</span>
+      </div>
+      <button id="open-settings-btn" class="px-3 py-1.5 rounded-md border border-line bg-surface hover:bg-canvas text-[12px] font-medium text-ink transition-colors" type="button">
+        Model Settings
+      </button>
+      <button id="new-session-btn" class="px-3 py-1.5 rounded-md bg-ink hover:bg-slatex text-white text-[12px] font-medium transition-colors" type="button">
+        Reset Session
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 flex overflow-hidden">
+
+    <!-- Left Rail: Corpus, Spec & Notes -->
+    <aside class="w-[272px] shrink-0 bg-surface border-r border-line flex flex-col justify-between overflow-y-auto p-4">
+      <div class="space-y-6">
+        <!-- Indexed Corpus -->
+        <section>
+          <div class="flex items-center justify-between mb-2.5">
+            <h2 class="font-display text-[12px] font-bold uppercase tracking-wider text-muted">Indexed Corpus</h2>
+            <span id="docs-count" class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-canvas border border-line text-ink">0</span>
+          </div>
+          <ul id="docs-list" class="space-y-1.5"></ul>
+          <button id="reindex-btn" class="mt-3 w-full py-1.5 px-3 rounded-md border border-line bg-canvas hover:bg-subtle text-[12px] font-medium text-ink transition-colors flex items-center justify-center gap-1.5" type="button">
+            <span id="reindex-label">Re-index Corpus</span>
+          </button>
+        </section>
+
+        <!-- Pipeline Spec -->
+        <section class="pt-4 border-t border-line">
+          <h2 class="font-display text-[12px] font-bold uppercase tracking-wider text-muted mb-2.5">Pipeline Spec</h2>
+          <dl id="spec-list" class="space-y-1.5 font-mono text-[11px]"></dl>
+        </section>
+
+        <!-- Saved Notes -->
+        <section class="pt-4 border-t border-line">
+          <div class="flex items-center justify-between mb-2.5">
+            <h2 class="font-display text-[12px] font-bold uppercase tracking-wider text-muted">Saved Notes</h2>
+            <span id="notes-count" class="font-mono text-[11px] text-muted">0</span>
+          </div>
+          <ul id="notes-list" class="space-y-1"></ul>
+        </section>
+
+        <!-- Registered Tools -->
+        <section class="pt-4 border-t border-line">
+          <div class="flex items-center justify-between mb-2.5">
+            <h2 class="font-display text-[12px] font-bold uppercase tracking-wider text-muted">Tool Registry</h2>
+            <span id="tools-count" class="font-mono text-[11px] text-muted">0</span>
+          </div>
+          <ul id="tools-list" class="space-y-1"></ul>
+        </section>
+      </div>
+    </aside>
+
+    <!-- Center / Right Content Area -->
+    <main class="flex-1 flex flex-col min-w-0 overflow-hidden bg-canvas">
+
+      <!-- VIEW 1: PIPELINE X-RAY -->
+      <section id="view-xray" class="flex-1 flex flex-col min-h-0">
+        <!-- Query Bar -->
+        <div class="bg-surface border-b border-line px-6 py-4 shrink-0">
+          <div class="max-w-6xl mx-auto space-y-3">
+            <div class="flex flex-col sm:flex-row gap-2.5">
+              <input id="xray-input" type="text"
+                class="flex-1 rounded-md border border-line bg-canvas px-3.5 py-2 text-[14px] text-ink placeholder-muted focus:border-cobalt focus:ring-1 focus:ring-cobalt"
+                placeholder="Ask a technical question to inspect Dense, BM25, RRF, and Cross-Encoder stages..."
+                value="Why use Reciprocal Rank Fusion instead of raw score addition?" />
+              <button id="xray-run-btn" type="button"
+                class="px-5 py-2 rounded-md bg-cobalt hover:bg-blue-800 text-white text-[13px] font-semibold transition-colors shrink-0">
+                Run Pipeline Trace
+              </button>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-mono text-[11px] text-muted">Sample queries:</span>
+              <button class="xray-chip px-2.5 py-1 rounded-full bg-canvas border border-line hover:border-cobalt text-[12px] text-ink transition-colors" type="button">
+                Why use Reciprocal Rank Fusion instead of raw score addition?
+              </button>
+              <button class="xray-chip px-2.5 py-1 rounded-full bg-canvas border border-line hover:border-cobalt text-[12px] text-ink transition-colors" type="button">
+                How does Cross-Encoder reranking improve precision?
+              </button>
+              <button class="xray-chip px-2.5 py-1 rounded-full bg-canvas border border-line hover:border-cobalt text-[12px] text-ink transition-colors" type="button">
+                What chunk size and overlap does ingestion use?
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Scrollable Trace Output -->
+        <div class="flex-1 overflow-y-auto px-6 py-5" id="xray-results">
+          <div class="max-w-6xl mx-auto space-y-5">
+            <!-- Stage Flow Banner -->
+            <div class="grid grid-cols-2 md:grid-cols-5 gap-2.5">
+              <div class="bg-surface border border-line rounded-lg p-3">
+                <div class="font-mono text-[10px] uppercase text-cobalt font-semibold">Stage 1</div>
+                <div class="font-display font-semibold text-[13px] text-ink">Dense Vector</div>
+                <div class="font-mono text-[11px] text-muted">Cosine · top 10</div>
+              </div>
+              <div class="bg-surface border border-line rounded-lg p-3">
+                <div class="font-mono text-[10px] uppercase text-amber font-semibold">Stage 2</div>
+                <div class="font-display font-semibold text-[13px] text-ink">Sparse BM25</div>
+                <div class="font-mono text-[11px] text-muted">Exact terms · top 10</div>
+              </div>
+              <div class="bg-surface border border-line rounded-lg p-3">
+                <div class="font-mono text-[10px] uppercase text-slatex font-semibold">Stage 3</div>
+                <div class="font-display font-semibold text-[13px] text-ink">RRF Fusion</div>
+                <div class="font-mono text-[11px] text-muted">1 / (60 + rank)</div>
+              </div>
+              <div class="bg-surface border border-line rounded-lg p-3">
+                <div class="font-mono text-[10px] uppercase text-emerald font-semibold">Stage 4</div>
+                <div class="font-display font-semibold text-[13px] text-ink">Cross-Encoder</div>
+                <div class="font-mono text-[11px] text-muted">Pairwise rerank · top 4</div>
+              </div>
+              <div class="bg-surface border border-line rounded-lg p-3 col-span-2 md:col-span-1">
+                <div class="font-mono text-[10px] uppercase text-ink font-semibold">Stage 5</div>
+                <div class="font-display font-semibold text-[13px] text-ink">Cited Output</div>
+                <div class="font-mono text-[11px] text-muted">Grounded synthesis</div>
+              </div>
+            </div>
+
+            <!-- Answer + Prompt Card -->
+            <div id="xray-answer-card" class="bg-surface border border-line rounded-lg p-5 space-y-3">
+              <div class="text-[13px] text-muted">
+                Click <strong class="text-ink">Run Pipeline Trace</strong> above to execute the live hybrid retrieval pipeline and compare every stage side-by-side.
+              </div>
+            </div>
+
+            <!-- 4-Column Stage Comparison Matrix -->
+            <div id="xray-matrix" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: TOOLS & REACT -->
+      <section id="view-agent" class="hidden flex-1 flex overflow-hidden min-h-0">
+        <!-- Conversation Column -->
+        <div class="flex-1 flex flex-col min-w-0 bg-canvas">
+          <div class="bg-surface border-b border-line px-5 py-2.5 flex items-center justify-between shrink-0">
+            <div>
+              <h2 class="font-display font-semibold text-[14px] text-ink">Multi-Step Tool Execution</h2>
+              <p class="font-mono text-[11px] text-muted">ReAct loop with search, calculator, file reader, and note writer</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="clear-memory-btn" class="px-3 py-1.5 rounded-md border border-line bg-surface hover:bg-canvas text-[12px] font-medium text-ink transition-colors" type="button">
+                Clear Memory
+              </button>
+              <button id="run-demo-btn" class="px-3.5 py-1.5 rounded-md bg-emerald hover:bg-emerald/90 text-white text-[12px] font-semibold transition-colors" type="button">
+                Run 3-Step Demo
+              </button>
+            </div>
+          </div>
+
+          <div id="conversation-feed" class="flex-1 overflow-y-auto p-5 space-y-4"></div>
+
+          <div class="bg-surface border-t border-line p-4 shrink-0">
+            <div class="flex flex-wrap items-center gap-1.5 mb-2.5">
+              <span class="font-mono text-[11px] text-muted mr-1">Quick tasks:</span>
+              <button class="quick-prompt-chip px-2.5 py-1 rounded-full bg-canvas border border-line hover:border-cobalt text-[12px] text-ink" type="button">
+                What documents are in the knowledge base, and why does RAG use Reciprocal Rank Fusion?
+              </button>
+              <button class="quick-prompt-chip px-2.5 py-1 rounded-full bg-canvas border border-line hover:border-cobalt text-[12px] text-ink" type="button">
+                Calculate the RRF score for rank 1 with k=60
+              </button>
+              <button class="quick-prompt-chip px-2.5 py-1 rounded-full bg-canvas border border-line hover:border-cobalt text-[12px] text-ink" type="button">
+                Save a summary of what we just discussed to rrf_demo_summary.md
+              </button>
+            </div>
+            <div class="flex gap-2.5">
+              <textarea id="prompt-input" rows="2"
+                class="flex-1 rounded-md border border-line bg-canvas px-3 py-2 text-[13px] text-ink placeholder-muted focus:border-cobalt focus:ring-1 focus:ring-cobalt resize-none"
+                placeholder="Enter a task for the tool-using ReAct runner..."></textarea>
+              <button id="send-agent-btn" type="button"
+                class="px-4 py-2 rounded-md bg-ink hover:bg-slatex text-white text-[13px] font-medium transition-colors shrink-0 self-end h-[42px]">
+                Execute
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Trace & Memory Inspector -->
+        <aside class="w-[360px] shrink-0 bg-surface border-l border-line flex flex-col overflow-hidden">
+          <div class="flex border-b border-line px-4 shrink-0">
+            <button id="tab-trace" class="py-2.5 px-2 mr-4 text-[13px] font-semibold text-cobalt border-b-2 border-cobalt" type="button">
+              Execution Trace
+            </button>
+            <button id="tab-memory" class="py-2.5 px-2 text-[13px] font-medium text-muted border-b-2 border-transparent hover:text-ink" type="button">
+              Session Memory
+            </button>
+          </div>
+          <div id="panel-trace" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
+          <div id="panel-memory" class="hidden flex-1 overflow-y-auto p-4 space-y-3"></div>
+        </aside>
+      </section>
+
+      <!-- VIEW 3: 4-MIN DEMO SCRIPT -->
+      <section id="view-demo" class="hidden flex-1 overflow-y-auto p-6">
+        <div class="max-w-4xl mx-auto space-y-5">
+          <div class="bg-surface border border-line rounded-lg p-5">
+            <div class="font-mono text-[11px] uppercase tracking-wider text-cobalt font-semibold mb-1">Presenter Runbook</div>
+            <h1 class="font-display text-[22px] font-bold text-ink">4-Minute Project Demo Video Guide</h1>
+            <p class="text-[13px] text-muted mt-1">
+              Use the four timed beats below while recording your screen. Each button jumps straight to the matching workbench view and runs the live query.
+            </p>
+          </div>
+
+          <div class="grid gap-4">
+            <div class="bg-surface border border-line rounded-lg p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="space-y-1">
+                <span class="font-mono text-[11px] px-2 py-0.5 rounded bg-cobalt-soft text-cobalt font-semibold">0:00 – 0:50 · Ingestion &amp; Chunking</span>
+                <h3 class="font-display font-semibold text-[15px] text-ink">1. Show the Corpus &amp; Structure-Aware Chunking</h3>
+                <p class="text-[13px] text-muted">Point to the Indexed Corpus rail on the left. Explain 500-char chunks with 100-char overlap and click Re-index Corpus to show live vector + BM25 indexing.</p>
+              </div>
+              <button data-demo-action="ingest" class="demo-trigger px-3.5 py-2 rounded-md border border-line bg-canvas hover:bg-subtle text-[12px] font-semibold text-ink shrink-0" type="button">
+                Trigger Re-index
+              </button>
+            </div>
+
+            <div class="bg-surface border border-line rounded-lg p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="space-y-1">
+                <span class="font-mono text-[11px] px-2 py-0.5 rounded bg-amber-soft text-amber font-semibold">0:50 – 2:00 · Hybrid Search + RRF</span>
+                <h3 class="font-display font-semibold text-[15px] text-ink">2. Compare Dense Vector vs. Sparse BM25 &amp; RRF</h3>
+                <p class="text-[13px] text-muted">Run the RRF query in Pipeline X-Ray. Walk across Column 1 (semantic cosine), Column 2 (exact keyword BM25), and Column 3 (RRF fusion <code class="font-mono">1/(60+rank)</code>).</p>
+              </div>
+              <button data-demo-action="xray-rrf" class="demo-trigger px-3.5 py-2 rounded-md bg-cobalt text-white hover:bg-blue-800 text-[12px] font-semibold shrink-0" type="button">
+                Run in X-Ray
+              </button>
+            </div>
+
+            <div class="bg-surface border border-line rounded-lg p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="space-y-1">
+                <span class="font-mono text-[11px] px-2 py-0.5 rounded bg-emerald-soft text-emerald font-semibold">2:00 – 3:00 · Cross-Encoder &amp; Citations</span>
+                <h3 class="font-display font-semibold text-[15px] text-ink">3. Show Rank Shifts &amp; Grounded Prompting</h3>
+                <p class="text-[13px] text-muted">Highlight the rank-delta badges (<code class="font-mono">+▲ / -▼</code>) in Column 4, open "Inspect Grounded Prompt", and show inline <code class="font-mono">[source#chunk]</code> citations from local <code class="font-mono">qwen2.5:0.5b</code>.</p>
+              </div>
+              <button data-demo-action="xray-rerank" class="demo-trigger px-3.5 py-2 rounded-md bg-emerald text-white hover:bg-emerald/90 text-[12px] font-semibold shrink-0" type="button">
+                Run Rerank Demo
+              </button>
+            </div>
+
+            <div class="bg-surface border border-line rounded-lg p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="space-y-1">
+                <span class="font-mono text-[11px] px-2 py-0.5 rounded bg-slatex-soft text-slatex font-semibold">3:00 – 4:00 · Tools &amp; Note Persistence</span>
+                <h3 class="font-display font-semibold text-[15px] text-ink">4. Execute the 3-Step Tool Workflow</h3>
+                <p class="text-[13px] text-muted">Switch to Tools &amp; ReAct and run the 3-step demo: knowledge search, safe AST math (<code class="font-mono">1/(60+1)</code>), and saving a grounded markdown note to disk.</p>
+              </div>
+              <button data-demo-action="tools-demo" class="demo-trigger px-3.5 py-2 rounded-md bg-ink text-white hover:bg-slatex text-[12px] font-semibold shrink-0" type="button">
+                Run 3-Step Demo
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Model Settings Modal -->
+  <div id="settings-modal" class="hidden fixed inset-0 bg-ink/40 z-50 flex items-center justify-center p-4">
+    <div class="bg-surface border border-line rounded-lg max-w-md w-full p-5 space-y-4 shadow-lg">
+      <div class="flex items-center justify-between border-b border-line pb-3">
+        <h2 class="font-display font-bold text-[16px] text-ink">Runtime &amp; Model Settings</h2>
+        <button id="close-settings-btn" class="text-muted hover:text-ink text-[18px] leading-none" type="button">&times;</button>
+      </div>
+      <div class="space-y-3 text-[13px]">
+        <div>
+          <label class="block font-medium text-ink mb-1" for="cfg-ollama-url">Ollama Base URL</label>
+          <input id="cfg-ollama-url" type="text" class="w-full rounded-md border border-line bg-canvas px-3 py-1.5 font-mono text-[12px]" />
+        </div>
+        <div>
+          <label class="block font-medium text-ink mb-1" for="cfg-ollama-model">Ollama Model</label>
+          <input id="cfg-ollama-model" type="text" class="w-full rounded-md border border-line bg-canvas px-3 py-1.5 font-mono text-[12px]" />
+        </div>
+        <div class="pt-2 border-t border-line">
+          <label class="block font-medium text-ink mb-1" for="cfg-api-url">Gemini / OpenAI-Compatible API URL</label>
+          <input id="cfg-api-url" type="text" class="w-full rounded-md border border-line bg-canvas px-3 py-1.5 font-mono text-[12px]" />
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-medium text-ink mb-1" for="cfg-api-model">Gemini / API Model</label>
+            <input id="cfg-api-model" type="text" class="w-full rounded-md border border-line bg-canvas px-3 py-1.5 font-mono text-[12px]" />
+          </div>
+          <div>
+            <label class="block font-medium text-ink mb-1" for="cfg-api-key">GEMINI_API_KEY</label>
+            <input id="cfg-api-key" type="password" placeholder="AIza..." class="w-full rounded-md border border-line bg-canvas px-3 py-1.5 font-mono text-[12px]" />
+          </div>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2 border-t border-line">
+        <button id="cancel-settings-btn" class="px-3.5 py-1.5 rounded-md border border-line bg-canvas text-[12px] font-medium text-ink" type="button">Cancel</button>
+        <button id="save-settings-btn" class="px-4 py-1.5 rounded-md bg-cobalt text-white text-[12px] font-semibold" type="button">Save &amp; Check</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

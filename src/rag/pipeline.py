@@ -29,6 +29,9 @@ class RAGPipeline:
             base_url=self.config.ollama_base_url,
             model=self.config.ollama_model,
             timeout_s=self.config.ollama_timeout_s,
+            api_base_url=self.config.llm_api_base_url,
+            api_key_env=self.config.llm_api_key_env,
+            api_model=self.config.llm_api_model,
         )
         self._vector_store: VectorStore | None = None
         self._bm25_store: BM25Store | None = None

@@ -32,20 +32,28 @@ def build_rag_prompt(query: str, contexts: list[ScoredChunk]) -> str:
 
 
 class OllamaClient:
-    """Minimal HTTP client for local Ollama generation with offline fallback."""
+    """Minimal HTTP client for local Ollama generation with OpenAI-compatible and offline fallback."""
 
     def __init__(
         self,
         base_url: str = "http://localhost:11434",
-        model: str = "llama3.2",
+        model: str = "qwen2.5:0.5b",
         timeout_s: float = 60.0,
+        api_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai",
+        api_key_env: str = "GEMINI_API_KEY",
+        api_model: str = "gemini-3.5-flash-lite",
+        api_key: str = "",
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.model = model
         self.timeout_s = timeout_s
+        self.api_base_url = api_base_url.rstrip("/")
+        self.api_key_env = api_key_env
+        self.api_model = api_model
+        self.api_key = api_key
 
     def generate(self, prompt: str) -> tuple[str, bool]:
-        """Return (answer_text, used_ollama). Falls back to None-style signal on error."""
+        """Return (answer_text, used_llm). Tries Ollama first, then optional OpenAI-compatible API."""
         url = f"{self.base_url}/api/generate"
         payload = {
             "model": self.model,
@@ -62,7 +70,44 @@ class OllamaClient:
                 return text, True
         except (httpx.HTTPError, ValueError):
             pass
+
+        import os
+
+        active_key = self.api_key.strip() or os.environ.get(self.api_key_env, "").strip()
+        if active_key and self.api_base_url:
+            api_url = f"{self.api_base_url}/chat/completions"
+            headers = {"Authorization": f"Bearer {active_key}"}
+            api_payload = {
+                "model": self.api_model,
+                "messages": [{"role": "user", "content": prompt}],
+                "temperature": 0.2,
+            }
+            try:
+                response = httpx.post(api_url, json=api_payload, headers=headers, timeout=self.timeout_s)
+                response.raise_for_status()
+                data = response.json()
+                choices = data.get("choices") or []
+                if choices:
+                    text = ((choices[0].get("message") or {}).get("content") or "").strip()
+                    if text:
+                        return text, True
+            except (httpx.HTTPError, ValueError):
+                pass
         return "", False
+
+
+def check_ollama_status(base_url: str, model: str, timeout_s: float = 0.6) -> tuple[bool, bool]:
+    """Return (ollama_reachable, requested_model_installed) without raising."""
+    try:
+        resp = httpx.get(f"{base_url.rstrip('/')}/api/tags", timeout=timeout_s)
+        resp.raise_for_status()
+        data = resp.json()
+        models = [str(m.get("name") or "") for m in (data.get("models") or [])]
+        target = model.strip()
+        ready = any(name == target or name.startswith(f"{target}:") or target.split(":")[0] == name.split(":")[0] and ":" not in target for name in models)
+        return True, ready
+    except (httpx.HTTPError, ValueError):
+        return False, False
 
 
 def offline_extractive_answer(query: str, contexts: list[ScoredChunk]) -> str:

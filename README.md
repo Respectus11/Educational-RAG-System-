@@ -26,6 +26,15 @@ python -m rag.cli ingest --docs data/docs
 
 # 4. Query with full stage-by-stage trace
 python -m rag.cli query "Why use Reciprocal Rank Fusion instead of raw score addition?" --explain
+
+# 5. Run the AI Agent Mode live terminal demo
+python -m rag.cli agent --demo
+
+# 6. Or start an interactive AI Agent session
+python -m rag.cli agent
+
+# 7. Launch the Web Frontend (AI Agent Studio) in your browser
+python -m rag.cli serve --port 8000 --open
 ```
 
 > **Note on Ollama**: If Ollama is running locally (`ollama serve` + `ollama pull llama3.2`), the CLI uses it automatically for grounded generation. When Ollama is not running, the system automatically switches to an **Offline Extractive Fallback** so you can still inspect Dense, BM25, RRF, Cross-Encoder scores, and the exact prompt.
@@ -43,3 +52,6 @@ python -m rag.cli query "Why use Reciprocal Rank Fusion instead of raw score add
 | `src/rag/reranker.py` | Cross-Encoder | `ms-marco-MiniLM-L-6-v2` attends across `(query, passage)` together for high precision. |
 | `src/rag/llm.py` | Grounded Prompting | Enforces `[source#chunk]` citations and explicit uncertainty. |
 | `src/rag/pipeline.py` | Orchestrator | Connects all stages into `ingest()` and `query()` with full `RetrievalTrace`. |
+| `src/rag/tools.py` | Agent Tool Registry | Exposes RAG search, document inspection, ingestion, safe math, and note-saving tools. |
+| `src/rag/agent.py` | ReAct AI Agent | Analyzes requests, plans tool calls, maintains `AgentMemory`, and falls back offline cleanly. |
+| `src/rag/server.py` | Web Studio Server | Zero-dependency HTTP server + JSON API serving `src/rag/web/` for browser presentation. |

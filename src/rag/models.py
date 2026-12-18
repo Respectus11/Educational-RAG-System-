@@ -60,3 +60,32 @@ class RAGResponse:
     used_ollama: bool
     citations: list[str]
     trace: RetrievalTrace
+
+
+@dataclass(slots=True)
+class ToolCall:
+    """A single tool invocation chosen by the AI agent."""
+
+    name: str
+    arguments: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(slots=True)
+class AgentStep:
+    """One Reason -> Act -> Observe step in the agent loop."""
+
+    step_number: int
+    thought: str
+    action: ToolCall | None = None
+    observation: str = ""
+
+
+@dataclass(slots=True)
+class AgentTurn:
+    """Complete record of one user request handled by the AI agent."""
+
+    user_input: str
+    steps: list[AgentStep]
+    final_answer: str
+    citations: list[str]
+    mode: str  # "ollama", "api", or "offline"
